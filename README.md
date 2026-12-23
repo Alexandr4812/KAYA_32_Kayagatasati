@@ -30,6 +30,6 @@ Jetpack Compose не используется: весь UI на кастомны
 Бхиккху Асанкхата Русиаве
 Бхиккху Самиттха
 Монастырь Читтавивека: 
-samatha-vipassana.com
+[samatha-vipassana.com]
 
 Связь: asankhatabhikkhu@gmail.com
