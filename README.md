@@ -29,6 +29,6 @@ Jetpack Compose не используется: весь UI на кастомны
 ## Авторы
 Бхиккху Асанкхата Русиаве
 Бхиккху Самиттха
-Монастырь Читтавивека — samatha-vipassana.com
+Монастырь Читтавивека: samatha-vipassana.com
 
 Связь: asankhatabhikkhu@gmail.com

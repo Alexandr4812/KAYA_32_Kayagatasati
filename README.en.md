@@ -29,6 +29,6 @@ Application code: MIT.
 ## Authors
 Bhikkhu Asankhata Rusiave
 Bhikkhu Samittha
-Chittaviveka Monastery — samatha-vipassana.com
+Chittaviveka Monastery: samatha-vipassana.com
 
 Contact: asankhatabhikkhu@gmail.com

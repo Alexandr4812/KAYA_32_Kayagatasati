@@ -29,6 +29,6 @@ Jetpack Compose භාවිත නොවේ: සම්පූර්ණ UI අභ
 ## කතෘවරු
 භික්ෂු අසංඛත රුසියාවේ
 භික්ෂු සමිත්ත
-චිත්තවිවේක ආරණ්‍යය — samatha-vipassana.com
+චිත්තවිවේක ආරණ්‍යය: samatha-vipassana.com
 
 සම්බන්ධ වීමට: asankhatabhikkhu@gmail.com
