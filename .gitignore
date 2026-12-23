@@ -1,0 +1,26 @@
+# сборка
+build/
+app/build/
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# IDE
+.idea/
+*.iml
+captures/
+local.properties
+
+# КЛЮЧИ И ПАРОЛИ — никогда в репозиторий
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+*.pepk
+
+# прочее
+*.log
+.DS_Store
