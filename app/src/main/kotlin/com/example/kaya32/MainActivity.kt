@@ -35,8 +35,10 @@ class MainActivity : Activity() {
     private lateinit var mainView: View
     private var detailView: View? = null
     private var selected: BodyPart? = null
+    private var selectedAspect: Kaya32Data.ElementAspect? = null
     private var readerView: IntroReaderView? = null
     private var readerGate = false
+    private var readerBook = 0
     private var introSeen = false
     private var pendingPickId: String? = null
     private val REQ_PICK = 701
@@ -55,6 +57,8 @@ class MainActivity : Activity() {
         done.addAll(prefs.getStringSet("done", emptySet()) ?: emptySet())
         introSeen = prefs.getBoolean("intro_seen", false)
         selected = savedInstanceState?.getString("selected")?.let { Kaya32Data.byId(it) }
+        selectedAspect = savedInstanceState?.getString("aspect")?.let { Kaya32Data.aspectById(it) }
+        readerBook = savedInstanceState?.getInt("reader_book", 0) ?: 0
         pendingPickId = savedInstanceState?.getString("pick_id")
 
         window.statusBarColor = Color.TRANSPARENT
@@ -83,7 +87,9 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(o: Bundle) {
         super.onSaveInstanceState(o)
         o.putString("selected", selected?.id)
+        o.putString("aspect", selectedAspect?.id)
         o.putString("pick_id", pendingPickId)
+        o.putInt("reader_book", readerView?.currentBook ?: readerBook)
         o.putBoolean("reader_open", readerView != null && !readerGate)
     }
 
@@ -91,7 +97,7 @@ class MainActivity : Activity() {
         when {
             readerGate -> {}
             readerView != null -> closeReader()
-            selected != null -> closeDetail()
+            selected != null || selectedAspect != null -> closeDetail()
             else -> super.onBackPressed()
         }
     }
@@ -157,12 +163,14 @@ class MainActivity : Activity() {
             !introSeen -> openReader(true, false)
             restoreReader -> openReader(false, false)
             selected != null -> openDetail(selected!!, 1, false)
+            selectedAspect != null -> openAspect(selectedAspect!!, 1, false)
         }
     }
 
     private fun switchLang(l: String) {
         if (l == L10n.lang) return
         val wasReader = readerView != null && !readerGate
+        readerBook = readerView?.currentBook ?: readerBook
         L10n.set(this, l)
         rebuild(restoreReader = wasReader)
     }
@@ -202,7 +210,7 @@ class MainActivity : Activity() {
         tiles.forEach { (id, t) -> t.setDone(id in done) }
     }
 
-    /* ── экраны ── */
+    /* ── читалка ── */
 
     private fun openReader(gate: Boolean, animate: Boolean = true) {
         detailView?.let { it.animate().cancel(); screenBox.removeView(it) }
@@ -211,10 +219,10 @@ class MainActivity : Activity() {
         readerGate = gate
         val v = IntroReaderView(this, gate, { closeReader() }, {
             introSeen = true; prefs.edit().putBoolean("intro_seen", true).apply()
-        }, langChip())
+        }, langChip(), readerBook)
         readerView = v
         screenBox.addView(v, frame(MATCH, MATCH))
-        val w = if (root.width > 0) root.width.toFloat() else resources.displayMetrics.widthPixels.toFloat()
+        val w = screenW()
         if (animate) {
             v.translationX = w / 8f; v.alpha = 0f
             v.animate().alpha(1f).translationX(0f).setDuration(240).setInterpolator(DecelerateInterpolator()).start()
@@ -226,20 +234,24 @@ class MainActivity : Activity() {
 
     private fun closeReader() {
         val v = readerView ?: return
+        readerBook = v.currentBook
         readerView = null; readerGate = false
         mainView.visibility = View.VISIBLE
         mainView.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
-        val w = if (root.width > 0) root.width.toFloat() else resources.displayMetrics.widthPixels.toFloat()
-        v.animate().alpha(0f).translationX(w / 8f).setDuration(200).withEndAction { screenBox.removeView(v) }.start()
+        v.animate().alpha(0f).translationX(screenW() / 8f).setDuration(200)
+            .withEndAction { screenBox.removeView(v) }.start()
     }
 
-    private fun openDetail(part: BodyPart, dir: Int, animate: Boolean = true) {
+    /* ── карточки ── */
+
+    private fun screenW(): Float =
+        if (root.width > 0) root.width.toFloat() else resources.displayMetrics.widthPixels.toFloat()
+
+    private fun presentDetail(v: View, dir: Int, animate: Boolean) {
         detailView?.let { it.animate().cancel(); screenBox.removeView(it) }
-        selected = part
-        val v = buildDetail(part)
         detailView = v
         screenBox.addView(v, frame(MATCH, MATCH))
-        val w = if (root.width > 0) root.width.toFloat() else resources.displayMetrics.widthPixels.toFloat()
+        val w = screenW()
         if (animate) {
             v.translationX = dir * w / 8f; v.alpha = 0f
             v.animate().alpha(1f).translationX(0f).setDuration(240).setInterpolator(DecelerateInterpolator()).start()
@@ -249,14 +261,26 @@ class MainActivity : Activity() {
         } else { mainView.visibility = View.GONE; mainView.alpha = 0f }
     }
 
+    private fun openDetail(part: BodyPart, dir: Int, animate: Boolean = true) {
+        selectedAspect = null
+        selected = part
+        presentDetail(buildDetail(part), dir, animate)
+    }
+
+    private fun openAspect(a: Kaya32Data.ElementAspect, dir: Int, animate: Boolean = true) {
+        selected = null
+        selectedAspect = a
+        presentDetail(buildAspect(a), dir, animate)
+    }
+
     private fun closeDetail() {
         val v = detailView ?: return
-        selected = null; detailView = null
+        selected = null; selectedAspect = null; detailView = null
         refreshMain()
         mainView.visibility = View.VISIBLE
         mainView.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
-        val w = if (root.width > 0) root.width.toFloat() else resources.displayMetrics.widthPixels.toFloat()
-        v.animate().alpha(0f).translationX(w / 8f).setDuration(200).withEndAction { screenBox.removeView(v) }.start()
+        v.animate().alpha(0f).translationX(screenW() / 8f).setDuration(200)
+            .withEndAction { screenBox.removeView(v) }.start()
     }
 
     /* ── главный экран ── */
@@ -306,11 +330,12 @@ class MainActivity : Activity() {
         col.put(legend, top = 14f)
 
         Kaya32Data.groups.forEach { g -> col.put(groupBlock(g), top = if (g.num == 1) 12f else 14f) }
+        col.put(aspectsBlock(), top = 16f)
 
         val div = View(this)
         div.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(0x0023D7FF, 0x6623D7FF, 0x66FFA028, 0x00FFA028))
-        col.put(div, h = dp(1f).toInt(), top = 14f)
+        col.put(div, h = dp(1f).toInt(), top = 16f)
 
         col.put(tv(L10n.s("quote"), 10f, Cyber.DIM_AMBER, italic = true), top = 10f)
         val ex = tv(L10n.s("explain"), 9.5f, Cyber.DIM)
@@ -358,6 +383,45 @@ class MainActivity : Activity() {
         return block
     }
 
+    /** Седьмой блок: огонь и ветер. Пять колонок, первые две заняты — размер как у плашек выше. */
+    private fun aspectsBlock(): View {
+        val head = Content.aspectsHead()
+        val block = LinearLayout(this); block.orientation = LinearLayout.VERTICAL
+        val header = hrow()
+        header.addView(badge("42", Cyber.VIOLET, 9f))
+        val names = LinearLayout(this); names.orientation = LinearLayout.VERTICAL
+        val t = tv(head.first, 11f, Cyber.VIOLET, bold = true, ls = 0.12f)
+        t.typeface = L10n.body(); t.maxLines = 1; t.ellipsize = TextUtils.TruncateAt.END
+        names.addView(t)
+        val s = tv(head.second, 9f, Cyber.DIM); s.typeface = L10n.body(); s.maxLines = 2
+        names.addView(s)
+        header.addView(names, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(8f).toInt() })
+        header.addView(tv("×2", 10f, Cyber.DIM))
+        block.put(header)
+
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
+        Kaya32Data.aspects.forEach { a ->
+            val acc = a.dhatu.color
+            val tile = AspectTileView(this, a, acc, Content.aspect(this, a).name)
+            tile.setOnClickListener { openAspect(a, 1) }
+            row.addView(tile, LinearLayout.LayoutParams(0, dp(48f).toInt(), 1f).apply {
+                leftMargin = dp(3f).toInt(); rightMargin = dp(3f).toInt()
+            })
+        }
+        repeat(3) {
+            row.addView(Space(this), LinearLayout.LayoutParams(0, dp(1f).toInt(), 1f).apply {
+                leftMargin = dp(3f).toInt(); rightMargin = dp(3f).toInt()
+            })
+        }
+        block.put(row, top = 7f)
+        block.alpha = 0f; block.translationY = dp(24f)
+        block.post {
+            block.animate().alpha(1f).translationY(0f).setStartDelay(380L)
+                .setDuration(340).setInterpolator(DecelerateInterpolator()).start()
+        }
+        return block
+    }
+
     /* ── карточка части ── */
 
     private fun buildDetail(part: BodyPart): View {
@@ -379,7 +443,6 @@ class MainActivity : Activity() {
         top.addView(langChip())
         col.put(top)
 
-        /* окно изображения: своё фото → гравюра → пустой слот */
         val card = PhotoCard(this, accent)
         val own = PartImages.load(this, part.id)
         val defId = if (own == null) resources.getIdentifier("part_${part.id}", "drawable", packageName) else 0
@@ -429,10 +492,7 @@ class MainActivity : Activity() {
         card.addView(actions, frame(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12f).toInt(), dp(12f).toInt()) })
         col.put(card, top = 12f)
 
-        if (shown == null) {
-            val hint = tv("res/drawable/part_${part.id}.jpg", 8.5f, Cyber.DIM_AMBER)
-            col.put(hint, top = 6f)
-        }
+        if (shown == null) col.put(tv("res/drawable/part_${part.id}.jpg", 8.5f, Cyber.DIM_AMBER), top = 6f)
 
         val nav = LinearLayout(this); nav.orientation = LinearLayout.HORIZONTAL
         nav.addView(NeonButton(this).configure("‹ %02d · ${prev.pali}".format(prev.index), Cyber.CYAN, fontSp = 10.5f) { openDetail(prev, -1) },
@@ -441,35 +501,12 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(4f).toInt() })
         col.put(nav, top = 10f)
 
-        val nameRow = hrow()
-        nameRow.addView(PlateTextView(this).apply {
-            text = part.code
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); setTextColor(accent)
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            plateFill = alpha(accent, 0.12f); plateBorder = accent; plateCut = dp(8f); plateGlow = 0.15f
-            setPadding(dp(10f).toInt(), dp(6f).toInt(), dp(10f).toInt(), dp(6f).toInt())
-        })
-        val names = LinearLayout(this); names.orientation = LinearLayout.VERTICAL
-        val pn = tv(part.pali, 23f, Cyber.WARM_WHITE, bold = true); pn.typeface = L10n.body()
-        names.addView(pn)
-        val rn = tv(info.name.uppercase(), 11f, alpha(accent, 0.85f), ls = 0.1f)
-        rn.typeface = L10n.body(); rn.maxLines = 2
-        names.addView(rn)
-        nameRow.addView(names, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12f).toInt() })
-        col.put(nameRow, top = 14f)
+        col.put(nameRow(part.code, part.pali, info.name, accent), top = 14f)
         val gl = tv("${group.pali} · ${Content.group(this, group.num)} · $pos/${group.parts.size}", 9.5f, Cyber.DIM)
         gl.typeface = L10n.body()
         col.put(gl, top = 4f)
 
-        val elements = PanelLayout(this, L10n.s("elements"), accent, "${L10n.s("bahula")}: ${part.dhatu.pali.uppercase()}")
-        val erow = LinearLayout(this); erow.orientation = LinearLayout.HORIZONTAL
-        Dhatu.values().forEach { d ->
-            erow.addView(elementCell(d, d == part.dhatu),
-                LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(3f).toInt(); rightMargin = dp(3f).toInt() })
-        }
-        elements.addView(erow, LinearLayout.LayoutParams(MATCH, WRAP))
-        elements.addView(note(L10n.s("el_note"), 9f), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8f).toInt() })
-        col.put(elements, top = 14f)
+        col.put(elementsPanel(part.dhatu), top = 14f)
 
         val origins = PanelLayout(this, L10n.s("origins"), Cyber.MAGENTA, "${part.origins.size}/4")
         val orow = LinearLayout(this); orow.orientation = LinearLayout.HORIZONTAL
@@ -501,6 +538,143 @@ class MainActivity : Activity() {
         col.put(markBtn, top = 14f)
         col.put(Space(this), h = dp(28f).toInt())
         return scrollScreen(col, accent)
+    }
+
+    /* ── карточка стихии: без фото, только текст ── */
+
+    private fun buildAspect(a: Kaya32Data.ElementAspect): View {
+        val accent = a.dhatu.color
+        val info = Content.aspect(this, a)
+        val other = Kaya32Data.aspects.first { it.id != a.id }
+
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL
+        val pad = dp(16f).toInt(); col.setPadding(pad, dp(10f).toInt(), pad, 0)
+
+        val top = hrow()
+        top.addView(NeonButton(this).configure(L10n.s("back"), Cyber.CYAN, compact = true, fontSp = 10.5f) { closeDetail() })
+        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(tv("§${a.sec}", 10f, Cyber.DIM, ls = 0.15f))
+        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(langChip())
+        col.put(top)
+
+        val banner = PlateLayout(this)
+        banner.orientation = LinearLayout.HORIZONTAL
+        banner.gravity = Gravity.CENTER_VERTICAL
+        banner.plateFill = alpha(accent, 0.09f)
+        banner.plateBorder = alpha(accent, 0.6f)
+        banner.plateCut = dp(12f); banner.plateGlow = 0.16f
+        val bp = dp(14f).toInt(); banner.setPadding(bp, bp, bp, bp)
+        banner.addView(GlyphView(this, a.dhatu), LinearLayout.LayoutParams(dp(40f).toInt(), dp(40f).toInt()))
+        val bt = LinearLayout(this); bt.orientation = LinearLayout.VERTICAL
+        val bn = tv(info.name.uppercase(), 15f, accent, bold = true, ls = 0.12f)
+        bn.typeface = L10n.body()
+        bt.addView(bn)
+        val bs = tv(info.sub, 9.5f, Cyber.BODY); bs.typeface = L10n.body(); bs.maxLines = 2
+        bs.setLineSpacing(dp(3f), 1f)
+        bt.addView(bs, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4f).toInt() })
+        banner.addView(bt, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12f).toInt() })
+        col.put(banner, top = 12f)
+
+        col.put(nameRow(a.code, a.pali, info.name, accent), top = 14f)
+        col.put(elementsPanel(a.dhatu), top = 14f)
+
+        val chars = PanelLayout(this, info.charTitle, accent, null)
+        info.traits.forEachIndexed { i, tr ->
+            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL
+            val l = tv(tr.label, 9.5f, Cyber.DIM); l.typeface = L10n.body()
+            r.addView(l, LinearLayout.LayoutParams(dp(104f).toInt(), WRAP))
+            val v = tv(tr.value, 11.5f, Cyber.BODY); v.typeface = L10n.body()
+            v.setLineSpacing(dp(3f), 1f)
+            r.addView(v, LinearLayout.LayoutParams(0, WRAP, 1f))
+            chars.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = if (i == 0) 0 else dp(9f).toInt()
+            })
+        }
+        col.put(chars, top = 12f)
+
+        val kinds = PanelLayout(this, info.kindsTitle, accent, "${info.kinds.size}")
+        info.kinds.forEachIndexed { i, k ->
+            val row = PlateLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.plateFill = alpha(accent, 0.06f)
+            row.plateBorder = alpha(accent, 0.28f)
+            row.plateCut = dp(6f)
+            val q = dp(9f).toInt(); row.setPadding(q, q, q, q)
+            val left = LinearLayout(this); left.orientation = LinearLayout.VERTICAL
+            val pn = tv(k.pali, 11f, accent, bold = true); pn.typeface = L10n.body()
+            left.addView(pn)
+            val gl = tv(k.gloss, 9.5f, Cyber.BODY); gl.typeface = L10n.body()
+            gl.setLineSpacing(dp(3f), 1f)
+            left.addView(gl, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3f).toInt() })
+            val mc = markColor(k.mark)
+            val og = tv(k.origin, 8.5f, mc); og.typeface = L10n.body()
+            left.addView(og, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(3f).toInt() })
+            row.addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = dp(8f).toInt() })
+            row.addView(badge(k.mark, mc, 12f))
+            kinds.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = if (i == 0) 0 else dp(7f).toInt()
+            })
+        }
+        col.put(kinds, top = 12f)
+
+        val vism = PanelLayout(this, L10n.s("tab_vism"), Cyber.AMBER, "§${a.sec}")
+        if (info.paras.isEmpty()) {
+            vism.addView(note(L10n.s("fallback"), 11f), LinearLayout.LayoutParams(MATCH, WRAP))
+        } else {
+            info.paras.forEachIndexed { i, t ->
+                vism.addView(note(t, 12.5f), LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                    topMargin = if (i == 0) 0 else dp(8f).toInt()
+                })
+            }
+        }
+        col.put(vism, top = 12f)
+
+        val otherName = Content.aspect(this, other).name
+        col.put(NeonButton(this).configure("${other.pali} · $otherName ›", other.dhatu.color, fontSp = 11f) {
+            openAspect(other, 1)
+        }, top = 14f)
+        col.put(Space(this), h = dp(28f).toInt())
+        return scrollScreen(col, accent)
+    }
+
+    private fun markColor(mark: String): Int = when (mark) {
+        "K" -> Cyber.MAGENTA
+        "C" -> Cyber.VIOLET
+        else -> Cyber.MINT
+    }
+
+    private fun nameRow(code: String, pali: String, name: String, accent: Int): View {
+        val row = hrow()
+        row.addView(PlateTextView(this).apply {
+            text = code
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); setTextColor(accent)
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            plateFill = alpha(accent, 0.12f); plateBorder = accent; plateCut = dp(8f); plateGlow = 0.15f
+            setPadding(dp(10f).toInt(), dp(6f).toInt(), dp(10f).toInt(), dp(6f).toInt())
+        })
+        val names = LinearLayout(this); names.orientation = LinearLayout.VERTICAL
+        val pn = tv(pali, 23f, Cyber.WARM_WHITE, bold = true); pn.typeface = L10n.body()
+        names.addView(pn)
+        val rn = tv(name.uppercase(), 11f, alpha(accent, 0.85f), ls = 0.1f)
+        rn.typeface = L10n.body(); rn.maxLines = 2
+        names.addView(rn)
+        row.addView(names, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12f).toInt() })
+        return row
+    }
+
+    private fun elementsPanel(lit: Dhatu): PanelLayout {
+        val accent = lit.color
+        val p = PanelLayout(this, L10n.s("elements"), accent, "${L10n.s("bahula")}: ${lit.pali.uppercase()}")
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
+        Dhatu.values().forEach { d ->
+            row.addView(elementCell(d, d == lit),
+                LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(3f).toInt(); rightMargin = dp(3f).toInt() })
+        }
+        p.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+        p.addView(note(L10n.s("el_note"), 9f), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8f).toInt() })
+        return p
     }
 
     private fun originSentence(part: BodyPart, name: String): String {

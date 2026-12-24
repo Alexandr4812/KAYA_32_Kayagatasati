@@ -72,4 +72,17 @@ object Kaya32Data {
     ).map { g -> g.copy(parts = parts.filter { it.group == g.num }) }
 
     fun byId(id: String): BodyPart? = parts.firstOrNull { it.id == id }
+    
+    /** Два дополнительных аспекта практики: 4 вида огня и 6 видов ветра (42 = 32 + 4 + 6). */
+    data class ElementAspect(
+        val id: String, val pali: String, val dhatu: Dhatu, val sec: String,
+        val code: String = pali.take(2)
+    )
+
+    val aspects = listOf(
+        ElementAspect("tejo", "tejo", Dhatu.TEJO, "343"),
+        ElementAspect("vayo", "vāyo", Dhatu.VAYO, "344")
+    )
+
+    fun aspectById(id: String): ElementAspect? = aspects.firstOrNull { it.id == id }
 }
