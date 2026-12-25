@@ -1,6 +1,6 @@
 @file:Suppress("DEPRECATION")
 
-package com.dhamma.kaya32
+package com.kaya32
 
 import android.app.Activity
 import android.app.AlertDialog

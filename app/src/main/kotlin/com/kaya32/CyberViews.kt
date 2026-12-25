@@ -1,4 +1,4 @@
-package com.dhamma.kaya32
+package com.kaya32
 
 import android.animation.ValueAnimator
 import android.content.Context

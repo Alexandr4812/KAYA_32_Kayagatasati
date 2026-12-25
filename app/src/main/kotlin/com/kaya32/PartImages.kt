@@ -1,6 +1,6 @@
 @file:Suppress("DEPRECATION")
 
-package com.dhamma.kaya32
+package com.kaya32
 
 import android.content.Context
 import android.graphics.Bitmap

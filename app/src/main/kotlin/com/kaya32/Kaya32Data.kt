@@ -1,7 +1,7 @@
-package com.dhamma.kaya32
+package com.kaya32
 
-import com.dhamma.kaya32.Dhatu.*
-import com.dhamma.kaya32.Samutthana.*
+import com.kaya32.Dhatu.*
+import com.kaya32.Samutthana.*
 
 /**
  * Порядок и группы — Висуддхимагга VIII. Преобладание — XI §§345–346.

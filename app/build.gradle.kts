@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.dhamma.kaya32"
+    namespace = "com.kaya32"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.dhamma.kaya32"
+        applicationId = "com.kaya32"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
