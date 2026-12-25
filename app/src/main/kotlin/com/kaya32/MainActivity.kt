@@ -552,7 +552,6 @@ class MainActivity : Activity() {
         card.addView(actions, frame(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(12f).toInt(), dp(12f).toInt()) })
         col.put(card, top = 12f)
 
-        if (shown == null) col.put(tv("res/drawable/part_${part.id}.jpg", 8.5f, Cyber.DIM_AMBER), top = 6f)
 
         val nav = LinearLayout(this); nav.orientation = LinearLayout.HORIZONTAL
         nav.addView(NeonButton(this).configure("‹ %02d · ${prev.pali}".format(prev.index), Cyber.CYAN, fontSp = 10.5f) { openDetail(prev, -1) },
