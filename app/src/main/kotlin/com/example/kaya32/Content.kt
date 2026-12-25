@@ -183,18 +183,13 @@ object Content {
         }
         return out
     }
-    class Book(val id: String, val label: String, val title: String, val chapters: List<Chapter>)
+    class Book(val id: String, val label: String, val chapters: List<Chapter>)
 
     /** Два раздела читалки: самадхи (введение + метод + части) и випассана. */
     fun books(ctx: Context): List<Book> {
         val l1 = when (L10n.lang) { "en" -> "I · SAMĀDHI"; "si" -> "I · සමාධි"; else -> "I · САМАДХИ" }
-        val t1 = when (L10n.lang) {
-            "en" -> "Determination of the four elements · Vism XI §§306–360"
-            "si" -> "චතුධාතු වවත්ථානය · විසුද්ධිමග්ග XI §§306–360"
-            else -> "Определение четырёх элементов · Vism XI §§306–360"
-        }
         val l2 = when (L10n.lang) { "en" -> "II · VIPASSANĀ"; "si" -> "II · විපස්සනා"; else -> "II · ВИПАССАНА" }
-        val out = mutableListOf(Book("samadhi", l1, t1, chapters(ctx)))
+        val out = mutableListOf(Book("samadhi", l1, chapters(ctx)))
 
         val own = raw(ctx, "vipassana_${L10n.lang}")
         val v = own ?: raw(ctx, "vipassana_ru")
@@ -207,7 +202,7 @@ object Content {
                 list.add(Chapter(c.optString("chip", "§"), c.optString("title", ""),
                     blocksOf(c), fb, c.optBoolean("rev", false)))
             }
-            out.add(Book("vipassana", l2, v.optString("title", ""), list))
+            out.add(Book("vipassana", l2, list))
         }
         return out
     }

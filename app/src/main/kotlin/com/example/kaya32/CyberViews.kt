@@ -229,11 +229,12 @@ class NeonButton(ctx: Context) : Pressable(ctx) {
 
     fun configure(
         label: String, color: Int, filled: Boolean = false,
-        compact: Boolean = false, fontSp: Float = 12f, onClick: () -> Unit
+        compact: Boolean = false, fontSp: Float = 12f,
+        vPadDp: Float = if (compact) 5f else 11f, onClick: () -> Unit
     ): NeonButton {
         this.label = label; this.color = color; this.filled = filled
         hPad = context.dp(if (compact) 10f else 14f)
-        vPad = context.dp(if (compact) 5f else 11f)
+        vPad = context.dp(vPadDp)
         paint = mono(context.sp(fontSp) * L10n.scale, color, true, Paint.Align.CENTER).apply { letterSpacing = 0.08f }
         contentDescription = label
         setOnClickListener { onClick() }

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextUtils
@@ -26,23 +27,6 @@ import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.max
 import kotlin.math.min
-
-class CenteredColumn(ctx: Context, private val maxDp: Float) : FrameLayout(ctx) {
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val avail = MeasureSpec.getSize(widthMeasureSpec)
-        val cap = min(avail, context.dp(maxDp).toInt())
-        val ws = MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST)
-        var h = 0
-        for (i in 0 until childCount) {
-            val c = getChildAt(i)
-            if (c.visibility == GONE) continue
-            measureChildWithMargins(c, ws, 0, heightMeasureSpec, 0)
-            val lp = c.layoutParams as LayoutParams
-            h = max(h, c.measuredHeight + lp.topMargin + lp.bottomMargin)
-        }
-        setMeasuredDimension(avail, resolveSize(h + paddingTop + paddingBottom, heightMeasureSpec))
-    }
-}
 
 private class CBox(val header: PlateLayout, val body: LinearLayout, val title: TextView, val ind: TextView, val acc: Int) {
     var open = false
@@ -73,6 +57,11 @@ class IntroReaderView(
     startBook: Int = 0
 ) : FrameLayout(ctx) {
 
+    companion object {
+        /** Вертикальный отступ кнопок в строках шапки: в ландшафте высота на счету. */
+        const val BAR_VPAD = 2.5f
+    }
+
     private val books = Content.books(ctx)
     private var active = startBook.coerceIn(0, (books.size - 1).coerceAtLeast(0))
     val currentBook: Int get() = active
@@ -80,8 +69,12 @@ class IntroReaderView(
     private val boxes = mutableListOf<CBox>()
     private val chips = mutableListOf<NeonButton>()
     private val sectionBtns = mutableListOf<NeonButton>()
-    private lateinit var bodyBox: LinearLayout
-    private lateinit var subLabel: TextView
+    /** Шапка поверх текста: head уезжает при прокрутке, pins (чипы и «открыто») остаётся. */
+    private lateinit var bar: LinearLayout
+    private lateinit var pins: LinearLayout
+    private lateinit var textArea: FrameLayout
+    private lateinit var scrollbar: ScrollbarView
+    private val scrollClip = Rect()
     private lateinit var scroll: ScrollView
     private lateinit var textCol: LinearLayout
     private lateinit var chipRow: HorizontalScrollView
@@ -103,19 +96,19 @@ class IntroReaderView(
     private fun build() {
         val col = LinearLayout(context); col.orientation = LinearLayout.VERTICAL
         val pad = context.dp(14f).toInt()
-        col.setPadding(pad, context.dp(10f).toInt(), pad, 0)
+        col.setPadding(pad, context.dp(6f).toInt(), pad, 0)
 
         val top = LinearLayout(context)
         top.orientation = LinearLayout.HORIZONTAL; top.gravity = Gravity.CENTER_VERTICAL
         if (!gate) {
-            top.addView(NeonButton(context).configure(L10n.s("back"), Cyber.CYAN, compact = true, fontSp = 10.5f) { onClose() })
+            top.addView(NeonButton(context).configure(L10n.s("back"), Cyber.CYAN, compact = true, fontSp = 10.5f, vPadDp = BAR_VPAD) { onClose() })
         } else {
             top.addView(PlateTextView(context).apply {
                 text = L10n.s("gate")
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f); setTextColor(Cyber.MAGENTA)
                 typeface = L10n.body()
                 plateFill = alpha(Cyber.MAGENTA, 0.12f); plateBorder = alpha(Cyber.MAGENTA, 0.7f); plateCut = context.dp(4f)
-                val p = context.dp(6f).toInt(); setPadding(p, p, p, p)
+                val p = context.dp(6f).toInt(); val v = context.dp(3f).toInt(); setPadding(p, v, p, v)
             })
         }
         top.addView(Space(context), LinearLayout.LayoutParams(0, WRAP, 0.15f))
@@ -127,7 +120,9 @@ class IntroReaderView(
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         top.addView(Space(context), LinearLayout.LayoutParams(0, WRAP, 0.15f))
         top.addView(langControl)
-        col.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
+        val head = LinearLayout(context); head.orientation = LinearLayout.VERTICAL
+        head.setPadding(0, 0, 0, context.dp(8f).toInt())
+        head.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
         val srow = LinearLayout(context); srow.orientation = LinearLayout.HORIZONTAL
         books.forEachIndexed { i, _ ->
@@ -137,13 +132,20 @@ class IntroReaderView(
                 if (i > 0) leftMargin = context.dp(6f).toInt()
             })
         }
-        col.addView(srow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(10f).toInt() })
+        head.addView(srow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(6f).toInt() })
 
-        subLabel = txt("", 9f, Cyber.DIM); subLabel.maxLines = 2
-        col.addView(subLabel, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(6f).toInt() })
+        pins = LinearLayout(context); pins.orientation = LinearLayout.VERTICAL
+        pins.setPadding(0, 0, 0, context.dp(4f).toInt())
+        bar = LinearLayout(context); bar.orientation = LinearLayout.VERTICAL
+        bar.isClickable = true // нажатия мимо кнопок не должны доставать до глав под шапкой
+        bar.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
+        bar.addView(pins, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        bodyBox = LinearLayout(context); bodyBox.orientation = LinearLayout.VERTICAL
-        col.addView(bodyBox, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = context.dp(8f).toInt() })
+        textArea = FrameLayout(context)
+        val pane = ReaderPane(context)
+        pane.addView(textArea, FrameLayout.LayoutParams(MATCH, MATCH))
+        pane.addView(bar, FrameLayout.LayoutParams(MATCH, WRAP))
+        col.addView(pane, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
         if (gate) col.addView(gateBar(), LinearLayout.LayoutParams(MATCH, WRAP).apply {
             topMargin = context.dp(10f).toInt(); bottomMargin = context.dp(12f).toInt()
@@ -153,10 +155,40 @@ class IntroReaderView(
         renderBook(active, false)
     }
 
+    /** Текст занимает всю высоту под шапкой, а отступ сверху равен её полной высоте. */
+    private inner class ReaderPane(ctx: Context) : FrameLayout(ctx) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            measureChildWithMargins(bar, widthMeasureSpec, 0, heightMeasureSpec, 0)
+            val topPad = bar.measuredHeight + context.dp(12f).toInt()
+            if (textCol.paddingTop != topPad) textCol.setPadding(0, topPad, 0, 0)
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            placeBar()
+        }
+    }
+
+    private fun barBottom() = bar.height - min(scroll.scrollY, pins.top)
+
+    /** Сдвигает шапку вслед за прокруткой и обрезает текст по её нижнему краю. */
+    private fun placeBar() {
+        val bottom = barBottom()
+        bar.translationY = (bottom - bar.height).toFloat()
+        scrollClip.set(0, bottom, scroll.width, max(bottom, scroll.height))
+        scroll.clipBounds = scrollClip
+        scrollbar.top = min(bottom + context.dp(4f).toInt(), scrollbar.bottom)
+        scrollbar.invalidate()
+    }
+
+    /** Прокрутка, при которой заголовок главы встаёт сразу под прилипшей частью шапки. */
+    private fun scrollToHeader(box: CBox) =
+        scroll.smoothScrollTo(0, max(0, box.header.top - pins.height - context.dp(8f).toInt()))
+
     private fun renderBook(index: Int, animate: Boolean) {
         active = index
         boxes.clear(); chips.clear(); activeChapter = -1
-        bodyBox.removeAllViews()
+        pins.removeAllViews(); textArea.removeAllViews()
 
         sectionBtns.forEachIndexed { j, b ->
             val on = j == active
@@ -165,7 +197,6 @@ class IntroReaderView(
                 if (j != active) renderBook(j, true)
             }
         }
-        subLabel.text = books[active].title
         val chapters = books[active].chapters
 
         chipRow = HorizontalScrollView(context)
@@ -178,25 +209,22 @@ class IntroReaderView(
             chipsLin.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = context.dp(6f).toInt() })
         }
         chipRow.addView(chipsLin, ViewGroup.LayoutParams(WRAP, WRAP))
-        bodyBox.addView(chipRow, LinearLayout.LayoutParams(MATCH, WRAP))
-        bodyBox.addView(HBar(chipRow), LinearLayout.LayoutParams(MATCH, context.dp(3f).toInt()).apply { topMargin = context.dp(3f).toInt() })
+        pins.addView(chipRow, LinearLayout.LayoutParams(MATCH, WRAP))
+        pins.addView(HBar(chipRow), LinearLayout.LayoutParams(MATCH, context.dp(3f).toInt()).apply { topMargin = context.dp(3f).toInt() })
 
         val strip = LinearLayout(context)
         strip.orientation = LinearLayout.HORIZONTAL; strip.gravity = Gravity.CENTER_VERTICAL
         openedLabel = txt("${L10n.s("opened")} 0/${chapters.size}", 9f, Cyber.DIM)
         strip.addView(openedLabel, LinearLayout.LayoutParams(0, WRAP, 1f))
-        expandBtn = NeonButton(context).configure(L10n.s("expand"), Cyber.CYAN, compact = true, fontSp = 9f) { toggleAll() }
+        expandBtn = NeonButton(context).configure(L10n.s("expand"), Cyber.CYAN, compact = true, fontSp = 9f, vPadDp = BAR_VPAD) { toggleAll() }
         strip.addView(expandBtn, LinearLayout.LayoutParams(WRAP, WRAP))
-        bodyBox.addView(strip, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(9f).toInt() })
+        pins.addView(strip, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(5f).toInt() })
 
         scroll = ScrollView(context)
         scroll.id = View.generateViewId()
         scroll.isVerticalScrollBarEnabled = false
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
-        val wrap = CenteredColumn(context, 560f)
         textCol = LinearLayout(context); textCol.orientation = LinearLayout.VERTICAL
-        textCol.setPadding(0, context.dp(12f).toInt(), 0, 0)
-        wrap.addView(textCol, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_HORIZONTAL))
 
         textCol.addView(PlateTextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f); setTextColor(alpha(Cyber.CYAN, 0.9f))
@@ -216,27 +244,27 @@ class IntroReaderView(
             textCol.addView(box.body, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         textCol.addView(Space(context), LinearLayout.LayoutParams(MATCH, context.dp(20f).toInt()))
-        scroll.addView(wrap, ViewGroup.LayoutParams(MATCH, WRAP))
+        scroll.addView(textCol, ViewGroup.LayoutParams(MATCH, WRAP))
 
-        val area = FrameLayout(context)
-        area.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
-        val sb = ScrollbarView(context, scroll); sb.color = bookAcc(active)
-        area.addView(sb, FrameLayout.LayoutParams(context.dp(5f).toInt(), MATCH, Gravity.END).apply {
-            topMargin = context.dp(4f).toInt(); bottomMargin = context.dp(4f).toInt()
+        textArea.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+        scrollbar = ScrollbarView(context, scroll); scrollbar.color = bookAcc(active)
+        textArea.addView(scrollbar, FrameLayout.LayoutParams(context.dp(5f).toInt(), MATCH, Gravity.END).apply {
+            bottomMargin = context.dp(4f).toInt()
         })
-        bodyBox.addView(area, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = context.dp(8f).toInt() })
 
-        scroll.setOnScrollChangeListener { _, _, _, _, _ -> updateActive() }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> placeBar(); updateActive() }
         if (gate && active == 0 && !gateOpened && boxes.isNotEmpty()) {
             setOpen(boxes[0], true, false); gateOpened = true
         }
         updateOpened()
         post { updateActive() }
         if (animate) {
-            bodyBox.alpha = 0f
-            bodyBox.translationX = context.dp(14f) * (if (index > 0) 1 else -1)
-            bodyBox.animate().alpha(1f).translationX(0f).setDuration(220)
-                .setInterpolator(DecelerateInterpolator()).start()
+            listOf(pins, textArea).forEach {
+                it.alpha = 0f
+                it.translationX = context.dp(14f) * (if (index > 0) 1 else -1)
+                it.animate().alpha(1f).translationX(0f).setDuration(220)
+                    .setInterpolator(DecelerateInterpolator()).start()
+            }
         }
     }
 
@@ -280,7 +308,7 @@ class IntroReaderView(
         val box = CBox(header, body, title, ind, a)
         body.addView(NeonButton(context).configure(L10n.s("collapse_ch"), a, compact = true, fontSp = 9f) {
             setOpen(box, false, true)
-            scroll.smoothScrollTo(0, max(0, header.top - context.dp(8f).toInt()))
+            scrollToHeader(box)
         }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = context.dp(12f).toInt() })
         header.pressFx()
         header.setOnClickListener { setOpen(box, !box.open, true) }
@@ -350,12 +378,12 @@ class IntroReaderView(
         openedLabel.text = "${L10n.s("opened")} $n/${boxes.size}"
         openedLabel.setTextColor(if (n == boxes.size) Cyber.MINT else Cyber.DIM)
         expandBtn.configure(if (n > 0) L10n.s("collapse") else L10n.s("expand"),
-            if (n > 0) Cyber.MAGENTA else Cyber.CYAN, compact = true, fontSp = 9f) { toggleAll() }
+            if (n > 0) Cyber.MAGENTA else Cyber.CYAN, compact = true, fontSp = 9f, vPadDp = BAR_VPAD) { toggleAll() }
     }
 
     private fun goto(i: Int) {
         setOpen(boxes[i], true, true)
-        scroll.post { scroll.smoothScrollTo(0, max(0, boxes[i].header.top - context.dp(8f).toInt())) }
+        scroll.post { scrollToHeader(boxes[i]) }
     }
 
     private fun gateBar(): PlateLayout {
@@ -384,7 +412,7 @@ class IntroReaderView(
 
     private fun updateActive() {
         if (boxes.isEmpty()) return
-        val y = scroll.scrollY + context.dp(24f)
+        val y = scroll.scrollY + barBottom() + context.dp(24f)
         var idx = 0
         boxes.forEachIndexed { i, b -> if (b.header.top <= y) idx = i }
         if (idx != activeChapter) {

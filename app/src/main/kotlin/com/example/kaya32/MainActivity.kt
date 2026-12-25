@@ -219,8 +219,8 @@ class MainActivity : Activity() {
         return row
     }
 
-    private fun langChip(): NeonButton =
-        NeonButton(this).configure(L10n.tag(L10n.lang), Cyber.VIOLET, compact = true, fontSp = 9.5f) {
+    private fun langChip(vPadDp: Float = 5f): NeonButton =
+        NeonButton(this).configure(L10n.tag(L10n.lang), Cyber.VIOLET, compact = true, fontSp = 9.5f, vPadDp = vPadDp) {
             val i = L10n.langs.indexOf(L10n.lang)
             switchLang(L10n.langs[(i + 1) % L10n.langs.size])
         }
@@ -250,7 +250,7 @@ class MainActivity : Activity() {
         readerGate = gate
         val v = IntroReaderView(this, gate, { closeReader() }, {
             introSeen = true; prefs.edit().putBoolean("intro_seen", true).apply()
-        }, langChip(), readerBook)
+        }, langChip(IntroReaderView.BAR_VPAD), readerBook)
         readerView = v
         screenBox.addView(v, frame(MATCH, MATCH))
         val w = screenW()
@@ -837,9 +837,7 @@ class MainActivity : Activity() {
         sv.id = View.generateViewId()
         sv.isVerticalScrollBarEnabled = false
         sv.overScrollMode = View.OVER_SCROLL_NEVER
-        val wrap = CenteredColumn(this, 560f)
-        wrap.addView(content, frame(MATCH, WRAP, Gravity.CENTER_HORIZONTAL))
-        sv.addView(wrap, android.view.ViewGroup.LayoutParams(MATCH, WRAP))
+        sv.addView(content, android.view.ViewGroup.LayoutParams(MATCH, WRAP))
         val screen = FrameLayout(this)
         screen.addView(sv, frame(MATCH, MATCH))
         val sb = ScrollbarView(this, sv); sb.color = accent
@@ -862,6 +860,9 @@ class MainActivity : Activity() {
         BitmapFactory.decodeResource(resources, resId, b)
         var s = 1
         while (b.outWidth / (s * 2) >= 1200 && b.outHeight / (s * 2) >= 1200) s *= 2
-        return BitmapFactory.decodeResource(resources, resId, BitmapFactory.Options().apply { inSampleSize = s })
+        // inScaled = false: иначе картинка из drawable/ растягивается под плотность экрана (×3 и больше),
+        // и битмап превышает предел, который Canvas может нарисовать
+        return BitmapFactory.decodeResource(resources, resId,
+            BitmapFactory.Options().apply { inSampleSize = s; inScaled = false })
     }
 }
