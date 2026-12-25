@@ -50,7 +50,7 @@ private fun View.pressFx() {
  */
 class IntroReaderView(
     ctx: Context,
-    private val gate: Boolean,
+    private var gate: Boolean,
     private val onClose: () -> Unit,
     private val onSeen: () -> Unit,
     private val langControl: View,
@@ -66,6 +66,8 @@ class IntroReaderView(
     private var active = startBook.coerceIn(0, (books.size - 1).coerceAtLeast(0))
     val currentBook: Int get() = active
     private var gateOpened = false
+    private lateinit var top: LinearLayout
+    private var gatePanel: View? = null
     private val boxes = mutableListOf<CBox>()
     private val chips = mutableListOf<NeonButton>()
     private val sectionBtns = mutableListOf<NeonButton>()
@@ -98,10 +100,10 @@ class IntroReaderView(
         val pad = context.dp(14f).toInt()
         col.setPadding(pad, context.dp(6f).toInt(), pad, 0)
 
-        val top = LinearLayout(context)
+        top = LinearLayout(context)
         top.orientation = LinearLayout.HORIZONTAL; top.gravity = Gravity.CENTER_VERTICAL
         if (!gate) {
-            top.addView(NeonButton(context).configure(L10n.s("back"), Cyber.CYAN, compact = true, fontSp = 10.5f, vPadDp = BAR_VPAD) { onClose() })
+            top.addView(backButton())
         } else {
             top.addView(PlateTextView(context).apply {
                 text = L10n.s("gate")
@@ -147,12 +149,28 @@ class IntroReaderView(
         pane.addView(bar, FrameLayout.LayoutParams(MATCH, WRAP))
         col.addView(pane, LinearLayout.LayoutParams(MATCH, 0, 1f))
 
-        if (gate) col.addView(gateBar(), LinearLayout.LayoutParams(MATCH, WRAP).apply {
-            topMargin = context.dp(10f).toInt(); bottomMargin = context.dp(12f).toInt()
-        })
+        if (gate) {
+            val panel = gateBar()
+            gatePanel = panel
+            col.addView(panel, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+                topMargin = context.dp(10f).toInt(); bottomMargin = context.dp(12f).toInt()
+            })
+        }
 
         addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
         renderBook(active, false)
+    }
+
+    private fun backButton(): NeonButton =
+        NeonButton(context).configure(L10n.s("back"), Cyber.CYAN, compact = true, fontSp = 10.5f, vPadDp = BAR_VPAD) { onClose() }
+
+    /** Введение подтверждено: читалка остаётся на месте и становится обычной. */
+    private fun unlock() {
+        gate = false
+        top.removeViewAt(0)
+        top.addView(backButton(), 0)
+        gatePanel?.let { (it.parent as ViewGroup).removeView(it) }
+        gatePanel = null
     }
 
     /** Текст занимает всю высоту под шапкой, а отступ сверху равен её полной высоте. */
@@ -398,7 +416,7 @@ class IntroReaderView(
         val btn = NeonButton(context)
         fun refresh() {
             btn.configure(L10n.s("gate_go"), if (cb.isChecked) Cyber.MINT else Cyber.DIM, filled = cb.isChecked, fontSp = 11f) {
-                if (cb.isChecked) { onSeen(); onClose() }
+                if (cb.isChecked) { onSeen(); unlock() }
                 else Toast.makeText(context, L10n.s("gate_toast"), Toast.LENGTH_SHORT).show()
             }
         }

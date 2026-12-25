@@ -249,7 +249,7 @@ class MainActivity : Activity() {
         readerView?.let { it.animate().cancel(); screenBox.removeView(it) }
         readerGate = gate
         val v = IntroReaderView(this, gate, { closeReader() }, {
-            introSeen = true; prefs.edit().putBoolean("intro_seen", true).apply()
+            introSeen = true; readerGate = false; prefs.edit().putBoolean("intro_seen", true).apply()
         }, langChip(IntroReaderView.BAR_VPAD), readerBook)
         readerView = v
         screenBox.addView(v, frame(MATCH, MATCH))
