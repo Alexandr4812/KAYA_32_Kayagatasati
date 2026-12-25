@@ -13,14 +13,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
 import android.widget.TextView
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.random.Random
 
 /* ── Палитра «Бегущего по лезвию»: янтарь = земля (20), циан = вода (12) ── */
 
@@ -517,34 +515,6 @@ class ScrollbarView(ctx: Context, private val sv: ScrollView) : View(ctx) {
     }
 }
 
-/* ── Карточка фото со срезанными углами (старая, оставлена для совместимости) ── */
-
-class ScanCard(ctx: Context, private val accent: Int) : FrameLayout(ctx) {
-    private val path = Path()
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = ctx.dp(1f); color = alpha(accent, 0.8f)
-    }
-
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = (w * 10f / 16f).toInt()
-        setMeasuredDimension(w, h)
-        measureChildren(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        path.set(chamfer(w.toFloat(), h.toFloat(), context.dp(14f)))
-    }
-
-    override fun dispatchDraw(canvas: Canvas) {
-        val save = canvas.save()
-        canvas.clipPath(path)
-        super.dispatchDraw(canvas)
-        canvas.restoreToCount(save)
-        canvas.drawPath(path, borderPaint)
-    }
-}
-
 /* ── HUD поверх фото: затемнение, уголки, бегущая строка сканирования ── */
 
 class SweepOverlay(ctx: Context, private val accent: Int) : View(ctx) {
@@ -580,72 +550,6 @@ class SweepOverlay(ctx: Context, private val accent: Int) : View(ctx) {
         matrix.setTranslate(0f, y); bandPaint.shader.setLocalMatrix(matrix)
         c.drawRect(0f, y - band, w, y + band, bandPaint)
         c.drawLine(0f, y, w, y, linePaint)
-        postInvalidateOnAnimation()
-    }
-}
-
-/* ── Старая генеративная заглушка (оставлена для совместимости) ── */
-
-class PlaceholderScanView(ctx: Context, part: BodyPart, private val accent: Int) : View(ctx) {
-    private val seed = run {
-        val r = Random(part.index * 7919)
-        Pair(r.nextFloat() * 6.28f, r.nextFloat() * 6.28f)
-    }
-    private val ghost = mono(ctx.sp(120f), alpha(accent, 0.09f), true, Paint.Align.CENTER)
-    private val ghostText = part.code
-    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = alpha(Cyber.DIM, 0.10f) }
-    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = ctx.dp(1.1f) }
-    private val crossPaint = Paint().apply { strokeWidth = ctx.dp(0.7f); color = alpha(accent, 0.25f) }
-    private val tickPaint = Paint().apply { strokeWidth = ctx.dp(1f); color = alpha(Cyber.DIM, 0.4f) }
-    private val radarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = ctx.dp(1.4f); strokeCap = Paint.Cap.ROUND }
-    private val path = Path()
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        val cx = w / 2f; val cy = h / 2f
-        val maxR = minOf(w, h) * 0.42f
-        radarPaint.shader = LinearGradient(cx, cy, cx, cy - maxR * 1.05f,
-            alpha(accent, 0f), alpha(accent, 0.55f), Shader.TileMode.CLAMP)
-    }
-
-    override fun onDraw(c: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat()
-        val cx = w / 2f; val cy = h / 2f
-        val maxR = minOf(w, h) * 0.42f
-        val step = context.dp(20f)
-        var gx = step
-        while (gx < w) {
-            var gy = step
-            while (gy < h) { c.drawCircle(gx, gy, context.dp(0.8f), gridPaint); gy += step }
-            gx += step
-        }
-        for (ring in 1..6) {
-            val baseR = maxR * ring / 6f
-            path.reset()
-            var th = 0f
-            var first = true
-            while (th <= 6.2832f + 0.01f) {
-                val wob = 1f + 0.14f * sin(3 * th + seed.first + ring * 0.7f) + 0.07f * sin(7 * th + seed.second)
-                val rr = baseR * wob
-                val px = cx + rr * cos(th); val py = cy + rr * sin(th) * 0.82f
-                if (first) { path.moveTo(px, py); first = false } else path.lineTo(px, py)
-                th += 6.2832f / 48f
-            }
-            path.close()
-            ringPaint.color = alpha(accent, 0.5f - ring * 0.06f)
-            c.drawPath(path, ringPaint)
-        }
-        c.drawLine(cx - maxR * 1.15f, cy, cx + maxR * 1.15f, cy, crossPaint)
-        c.drawLine(cx, cy - maxR * 1.05f, cx, cy + maxR * 1.05f, crossPaint)
-        c.save()
-        c.rotate((SystemClock.uptimeMillis() % 3600) / 3600f * 360f, cx, cy)
-        c.drawLine(cx, cy, cx, cy - maxR * 1.05f, radarPaint)
-        c.restore()
-        for (i in 0..8) {
-            val ty = h * (i + 1) / 10f
-            c.drawLine(context.dp(6f), ty, context.dp(12f), ty, tickPaint)
-        }
-        val fm = ghost.fontMetrics
-        c.drawText(ghostText, cx, cy - (fm.ascent + fm.descent) / 2f, ghost)
         postInvalidateOnAnimation()
     }
 }
