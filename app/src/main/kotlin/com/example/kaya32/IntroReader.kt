@@ -25,24 +25,6 @@ import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.max
-import kotlin.math.min
-
-class CenteredColumn(ctx: Context, private val maxDp: Float) : FrameLayout(ctx) {
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val avail = MeasureSpec.getSize(widthMeasureSpec)
-        val cap = min(avail, context.dp(maxDp).toInt())
-        val ws = MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST)
-        var h = 0
-        for (i in 0 until childCount) {
-            val c = getChildAt(i)
-            if (c.visibility == GONE) continue
-            measureChildWithMargins(c, ws, 0, heightMeasureSpec, 0)
-            val lp = c.layoutParams as LayoutParams
-            h = max(h, c.measuredHeight + lp.topMargin + lp.bottomMargin)
-        }
-        setMeasuredDimension(avail, resolveSize(h + paddingTop + paddingBottom, heightMeasureSpec))
-    }
-}
 
 private class CBox(val header: PlateLayout, val body: LinearLayout, val title: TextView, val ind: TextView, val acc: Int) {
     var open = false

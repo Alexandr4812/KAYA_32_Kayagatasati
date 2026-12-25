@@ -837,9 +837,7 @@ class MainActivity : Activity() {
         sv.id = View.generateViewId()
         sv.isVerticalScrollBarEnabled = false
         sv.overScrollMode = View.OVER_SCROLL_NEVER
-        val wrap = CenteredColumn(this, 560f)
-        wrap.addView(content, frame(MATCH, WRAP, Gravity.CENTER_HORIZONTAL))
-        sv.addView(wrap, android.view.ViewGroup.LayoutParams(MATCH, WRAP))
+        sv.addView(content, android.view.ViewGroup.LayoutParams(MATCH, WRAP))
         val screen = FrameLayout(this)
         screen.addView(sv, frame(MATCH, MATCH))
         val sb = ScrollbarView(this, sv); sb.color = accent
