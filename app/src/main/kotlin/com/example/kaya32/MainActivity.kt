@@ -219,8 +219,8 @@ class MainActivity : Activity() {
         return row
     }
 
-    private fun langChip(): NeonButton =
-        NeonButton(this).configure(L10n.tag(L10n.lang), Cyber.VIOLET, compact = true, fontSp = 9.5f) {
+    private fun langChip(vPadDp: Float = 5f): NeonButton =
+        NeonButton(this).configure(L10n.tag(L10n.lang), Cyber.VIOLET, compact = true, fontSp = 9.5f, vPadDp = vPadDp) {
             val i = L10n.langs.indexOf(L10n.lang)
             switchLang(L10n.langs[(i + 1) % L10n.langs.size])
         }
@@ -250,7 +250,7 @@ class MainActivity : Activity() {
         readerGate = gate
         val v = IntroReaderView(this, gate, { closeReader() }, {
             introSeen = true; prefs.edit().putBoolean("intro_seen", true).apply()
-        }, langChip(), readerBook)
+        }, langChip(IntroReaderView.BAR_VPAD), readerBook)
         readerView = v
         screenBox.addView(v, frame(MATCH, MATCH))
         val w = screenW()
