@@ -16,7 +16,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.kaya32"
+        applicationId = "com.Kaya32"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
