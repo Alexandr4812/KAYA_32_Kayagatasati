@@ -1,4 +1,4 @@
-package com.example.kaya32
+package com.dhamma.kaya32
 
 import android.content.Context
 import android.graphics.Bitmap

@@ -1,4 +1,4 @@
-package com.example.kaya32
+package com.dhamma.kaya32
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter

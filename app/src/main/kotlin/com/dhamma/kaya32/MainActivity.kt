@@ -1,6 +1,6 @@
 @file:Suppress("DEPRECATION")
 
-package com.example.kaya32
+package com.dhamma.kaya32
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -18,6 +18,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
@@ -26,6 +27,7 @@ import android.widget.ScrollView
 import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -73,13 +75,26 @@ class MainActivity : Activity() {
 
         root = FrameLayout(this)
         root.setOnApplyWindowInsetsListener { v, i ->
-            v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom); i
+            if (Build.VERSION.SDK_INT >= 30) {
+                val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                v.setPadding(b.left, b.top, b.right, b.bottom)
+            } else {
+                v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
+            }
+            i
         }
         root.addView(CyberBackgroundView(this), frame(MATCH, MATCH))
         screenBox = FrameLayout(this)
         root.addView(screenBox, frame(MATCH, MATCH))
         root.addView(ScanlinesView(this), frame(MATCH, MATCH))
         setContentView(root)
+
+        // на новых Android системная «Назад» не вызывает onBackPressed
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
+                if (!goBack() && !moveTaskToBack(false)) finish()
+            }
+        }
 
         val readerOpen = savedInstanceState?.getBoolean("reader_open") == true
         rebuild(restoreReader = readerOpen)
@@ -95,12 +110,18 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
+        if (!goBack()) super.onBackPressed()
+    }
+
+    /** true — «Назад» обработана внутри приложения. */
+    private fun goBack(): Boolean {
         when {
             readerGate -> {}
             readerView != null -> closeReader()
             selected != null || selectedAspect != null -> closeDetail()
-            else -> super.onBackPressed()
+            else -> return false
         }
+        return true
     }
 
     /* ── своё фото ── */
