@@ -193,10 +193,8 @@ class IntroReaderView(
         scroll.id = View.generateViewId()
         scroll.isVerticalScrollBarEnabled = false
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
-        val wrap = CenteredColumn(context, 560f)
         textCol = LinearLayout(context); textCol.orientation = LinearLayout.VERTICAL
         textCol.setPadding(0, context.dp(12f).toInt(), 0, 0)
-        wrap.addView(textCol, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_HORIZONTAL))
 
         textCol.addView(PlateTextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f); setTextColor(alpha(Cyber.CYAN, 0.9f))
@@ -216,7 +214,7 @@ class IntroReaderView(
             textCol.addView(box.body, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         textCol.addView(Space(context), LinearLayout.LayoutParams(MATCH, context.dp(20f).toInt()))
-        scroll.addView(wrap, ViewGroup.LayoutParams(MATCH, WRAP))
+        scroll.addView(textCol, ViewGroup.LayoutParams(MATCH, WRAP))
 
         val area = FrameLayout(context)
         area.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
