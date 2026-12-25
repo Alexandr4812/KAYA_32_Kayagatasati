@@ -7,9 +7,16 @@ object L10n {
     val langs = listOf("ru", "en", "si")
     var lang = "ru"; private set
 
+    /** Четыре ступени размера текста; 1.0 — сброс к исходному. */
+    val scales = listOf(1f, 1.1f, 1.2f, 1.3f, 1.4f, 1.5f, 1.6f)
+    var scale = 1f; private set
+
     fun init(ctx: Context) {
-        lang = ctx.getSharedPreferences("kaya32", Context.MODE_PRIVATE).getString("lang", "ru") ?: "ru"
+        val p = ctx.getSharedPreferences("kaya32", Context.MODE_PRIVATE)
+        lang = p.getString("lang", "ru") ?: "ru"
         if (lang !in langs) lang = "ru"
+        val saved = p.getFloat("text_scale", 1f)
+        scale = scales.minByOrNull { kotlin.math.abs(it - saved) } ?: 1f
     }
 
     fun set(ctx: Context, l: String) {
@@ -17,10 +24,15 @@ object L10n {
         ctx.getSharedPreferences("kaya32", Context.MODE_PRIVATE).edit().putString("lang", l).apply()
     }
 
+    fun setScale(ctx: Context, s: Float) {
+        scale = s.coerceIn(scales.first(), scales.last())
+        ctx.getSharedPreferences("kaya32", Context.MODE_PRIVATE).edit().putFloat("text_scale", scale).apply()
+    }
+
     fun tag(l: String) = when (l) { "ru" -> "RU"; "en" -> "EN"; else -> "සිං" }
 
     fun body(): Typeface = if (lang == "si") Typeface.SANS_SERIF else Typeface.MONOSPACE
-    fun gap(ctx: Context): Float = ctx.dp(if (lang == "si") 9f else 6f)
+    fun gap(ctx: Context): Float = ctx.dp((if (lang == "si") 9f else 6f) * scale)
     fun size(sp: Float): Float = if (lang == "si") sp + 0.5f else sp
 
     fun s(k: String): String = T[lang]?.get(k) ?: T["ru"]!![k] ?: k
@@ -56,13 +68,14 @@ object L10n {
         "source" to "ИСТОЧНИК И ЛИЦЕНЗИЯ",
         "authors" to "Приложение создано", "license" to "Лицензия переводов",
         "contact" to "Связь", "status" to "Состояние перевода",
-        "status_body" to "Введение, описания частей (§§311–342) и метод (§§306–360): Места, помеченные ⚑, — правки редактора, ожидающие вычитки носителя языка.",
+        "status_body" to "Интерфейс: ru · en · si. Введение, описания частей (§§311–342) и метод (§§306–360): ru · en · si. Места, помеченные ⚑, — правки редактора, ожидающие вычитки носителя языка.",
         "rev_count" to "Мест, помеченных ⚑ и ожидающих вычитки носителя",
         "fallback" to "Раздел пока только по-русски",
         "attr" to "OpenTipitaka · CC BY-NC-SA 4.0 · источник и авторы",
         "quote" to "«atthi imasmiṃ kāye kesā lomā nakhā dantā taco…»",
         "explain" to "Формула созерцания (Кхп 3). Порядок групп — по Висуддхимагге VIII: четыре пятёрки и две шестёрки.",
         "lang_set" to "ЯЗЫК",
+        "text_size" to "ТЕКСТ",
         "no_signal" to "NO SIGNAL",
         "add_photo" to "+ ДОБАВИТЬ ФОТО",
         "replace_photo" to "ЗАМЕНИТЬ",
@@ -117,6 +130,7 @@ object L10n {
         "quote" to "«atthi imasmiṃ kāye kesā lomā nakhā dantā taco…»",
         "explain" to "The formula of contemplation (Khp 3). Group order follows Visuddhimagga VIII: four pentads and two hexads.",
         "lang_set" to "LANGUAGE",
+        "text_size" to "TEXT",
         "no_signal" to "NO SIGNAL",
         "add_photo" to "+ ADD PHOTO",
         "replace_photo" to "REPLACE",
@@ -171,6 +185,7 @@ object L10n {
         "quote" to "«අත්ථි ඉමස්මිං කායේ කේසා ලෝමා නඛා දන්තා තචෝ…»",
         "explain" to "භාවනා සූත්‍රය (ඛුද්දකපාඨ 3). කණ්ඩායම් පිළිවෙළ විසුද්ධිමග්ග VIII අනුව: පංචක සතරක් හා ඡක්ක දෙකක්.",
         "lang_set" to "භාෂාව",
+        "text_size" to "අකුරු",
         "no_signal" to "NO SIGNAL",
         "add_photo" to "+ ඡායාරූපයක්",
         "replace_photo" to "වෙනස් කරන්න",

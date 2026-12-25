@@ -127,31 +127,50 @@ object Content {
     }
 
     /** Читалка: введение → метод (§§306–360) → шесть групп частей (§§311–342). */
+    /** Читалка: введение → вступление к практике → метод → шесть групп частей. */
     fun chapters(ctx: Context): List<Chapter> {
         val out = mutableListOf<Chapter>()
         val pre = preface(ctx)
-        val preBlocks = mutableListOf(Block(null, pre.paras, false))
-        if (pre.credits.isNotEmpty()) preBlocks.add(Block(L10n.s("authors"), pre.credits, false))
-        if (pre.license.isNotEmpty()) preBlocks.add(Block(L10n.s("license"), listOf(pre.license), false))
-        if (pre.contact.isNotEmpty()) preBlocks.add(Block(L10n.s("contact"), listOf(pre.contact), false))
+
+        /* ── Глава 0: «Введение» — только о приложении, авторах, лицензии ── */
+        val introBlocks = mutableListOf<Block>()
+        val metaParas = if (pre.paras.size > 1) pre.paras.drop(1) else emptyList()
+        if (metaParas.isNotEmpty()) introBlocks.add(Block(null, metaParas, false))
+        if (pre.credits.isNotEmpty()) introBlocks.add(Block(L10n.s("authors"), pre.credits, false))
+        if (pre.license.isNotEmpty()) introBlocks.add(Block(L10n.s("license"), listOf(pre.license), false))
+        if (pre.contact.isNotEmpty()) introBlocks.add(Block(L10n.s("contact"), listOf(pre.contact), false))
         val review = when (L10n.lang) {
             "en" -> "The Sinhala and English translation texts are taken from OpenTipitaka and have not been verified. We are awaiting proof-reading by native speakers of English and Sinhala. Please send any remarks on the translation to the email given above."
             "si" -> "සිංහල හා ඉංග්‍රීසි පරිවර්තන පාඨ OpenTipitaka වෙතින් ලබාගත් ඒවා වන අතර, ඒවා තවම පරීක්ෂා කර නැත. ඉංග්‍රීසි හා සිංහල මව් භාෂිකයන්ගේ නැවත කියවීම අපේක්ෂාවෙන් සිටිමු. පරිවර්තනය පිළිබඳ යෝජනා හා නිවැරදි කිරීම් ඉහත දැක්වූ විද්‍යුත් තැපෑලට එවන්න."
             else -> "Текст перевода на сингальский и английский взят из OpenTipitaka и не проверялся. Ожидаем вычитки носителей английского и сингальского языков. Замечания по переводу присылайте на почту, указанную выше."
         }
-        preBlocks.add(Block(L10n.s("status"), listOf(L10n.s("status_body"), review,
+        introBlocks.add(Block(L10n.s("status"), listOf(L10n.s("status_body"), review,
             "${L10n.s("rev_count")}: ${revCount(ctx)}"), false))
-        out.add(Chapter("0", pre.title.ifEmpty { L10n.s("preface") }, preBlocks, false, false))
+        out.add(Chapter("0", L10n.s("preface"), introBlocks, false, false))
 
+        /* ── Первый параграф — начало самой практики, отдельная глава ── */
+        if (pre.paras.isNotEmpty()) {
+            val practiceTitle = when (L10n.lang) {
+                "en" -> "The practice of contemplation of the elements by means of the 32 parts of the body"
+                "si" -> "කාය කොටස් 32 ඇසුරෙන් ධාතු මෙනෙහි කිරීමේ භාවනාව"
+                else -> "Практика созерцания элементов материи посредством 32 частей тела"
+            }
+            out.add(Chapter("▸", practiceTitle,
+                listOf(Block(null, listOf(pre.paras.first()), false)), false, false))
+        }
+
+        /* ── Метод (§§306–360) ── */
         val m = method(ctx)
         val fb = methodFallback
         m?.optJSONArray("chapters")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val c = arr.getJSONObject(i)
-                out.add(Chapter(c.optString("chip", "§"), c.optString("title", ""), blocksOf(c), fb, c.optBoolean("rev", false)))
+                out.add(Chapter(c.optString("chip", "§"), c.optString("title", ""),
+                    blocksOf(c), fb, c.optBoolean("rev", false)))
             }
         }
 
+        /* ── Шесть групп частей тела (§§311–342) ── */
         Kaya32Data.groups.forEach { g ->
             val blocks = mutableListOf<Block>()
             var rev = false
@@ -203,6 +222,13 @@ object Content {
         "en" -> "FIRE AND WIND" to "32 parts + 4 fires + 6 winds = 42 aspects"
         "si" -> "තේජෝ හා වායෝ" to "කොටස් 32 + තේජෝ 4 + වායෝ 6 = ආකාර 42"
         else -> "СТИХИИ ОГНЯ И ВЕТРА" to "32 части + 4 огня + 6 ветров = 42 аспекта"
+    }
+
+    /** Почему в сетке отдельные плашки только для двух махабхут из четырёх. */
+    fun aspectsNote(): String = when (L10n.lang) {
+        "en" -> "Only fire and wind are set apart in the grid: earth and water are already given by the 32 parts (20 + 12), while these two mahābhūtas are taken as additional aspects to the 32 body parts."
+        "si" -> "ජාලකයේ වෙනම දක්වා ඇත්තේ තේජෝ හා වායෝ පමණි: පඨවි හා ආපෝ දැනටමත් කොටස් 32න් (20 + 12) දැක්වෙන අතර, මෙම මහාභූත දෙක කාය කොටස් 32ට අමතර ආකාර ලෙස ගැනේ."
+        else -> "В сетке отдельно вынесены только огонь и ветер: земля и вода уже даны 32 частями (20 + 12), а эти две махабхуты берутся как дополнительные аспекты к 32 частям тела."
     }
 
     /** Канонический текст §343 (огонь) или §344 (ветер) прямо из method_<lang>.json. */

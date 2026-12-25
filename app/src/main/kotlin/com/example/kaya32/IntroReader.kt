@@ -118,9 +118,14 @@ class IntroReaderView(
                 val p = context.dp(6f).toInt(); setPadding(p, p, p, p)
             })
         }
-        top.addView(Space(context), LinearLayout.LayoutParams(0, WRAP, 1f))
-        top.addView(context.tv(L10n.s("reader"), 9.5f, Cyber.DIM, ls = 0.1f).apply { typeface = L10n.body() })
-        top.addView(Space(context), LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(Space(context), LinearLayout.LayoutParams(0, WRAP, 0.15f))
+        top.addView(context.tv(L10n.s("reader"), 9.5f, Cyber.DIM, ls = 0.1f).apply {
+            typeface = L10n.body()
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(Space(context), LinearLayout.LayoutParams(0, WRAP, 0.15f))
         top.addView(langControl)
         col.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
@@ -335,17 +340,17 @@ class IntroReaderView(
     }
 
     private fun toggleAll() {
-        val any = boxes.any { !it.open }
-        boxes.forEach { setOpen(it, any, false) }
-        if (!any) scroll.smoothScrollTo(0, 0)
+        val anyOpen = boxes.any { it.open }
+        boxes.forEach { setOpen(it, !anyOpen, false) }
+        if (anyOpen) scroll.smoothScrollTo(0, 0)
     }
 
     private fun updateOpened() {
         val n = boxes.count { it.open }
         openedLabel.text = "${L10n.s("opened")} $n/${boxes.size}"
         openedLabel.setTextColor(if (n == boxes.size) Cyber.MINT else Cyber.DIM)
-        expandBtn.configure(if (n == boxes.size) L10n.s("collapse") else L10n.s("expand"),
-            Cyber.CYAN, compact = true, fontSp = 9f) { toggleAll() }
+        expandBtn.configure(if (n > 0) L10n.s("collapse") else L10n.s("expand"),
+            if (n > 0) Cyber.MAGENTA else Cyber.CYAN, compact = true, fontSp = 9f) { toggleAll() }
     }
 
     private fun goto(i: Int) {

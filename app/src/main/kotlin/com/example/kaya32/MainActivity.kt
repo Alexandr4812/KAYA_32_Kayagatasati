@@ -21,12 +21,13 @@ import android.view.View
 import android.view.WindowInsetsController
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
 
@@ -149,7 +150,7 @@ class MainActivity : Activity() {
 
     private fun toast(s: String) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show() }
 
-    /* ── язык и пересборка ── */
+    /* ── язык, размер текста, пересборка ── */
 
     private fun rebuild(restoreReader: Boolean = false) {
         screenBox.removeAllViews()
@@ -167,11 +168,23 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun switchLang(l: String) {
-        if (l == L10n.lang) return
+    private fun rememberPlace(): Boolean {
         val wasReader = readerView != null && !readerGate
         readerBook = readerView?.currentBook ?: readerBook
+        return wasReader
+    }
+
+    private fun switchLang(l: String) {
+        if (l == L10n.lang) return
+        val wasReader = rememberPlace()
         L10n.set(this, l)
+        rebuild(restoreReader = wasReader)
+    }
+
+    private fun setTextScale(s: Float) {
+        if (abs(s - L10n.scale) < 0.01f) return
+        val wasReader = rememberPlace()
+        L10n.setScale(this, s)
         rebuild(restoreReader = wasReader)
     }
 
@@ -185,6 +198,24 @@ class MainActivity : Activity() {
                 filled = on, compact = true, fontSp = 9.5f) { switchLang(l) },
                 LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(5f).toInt() })
         }
+        return row
+    }
+
+    /** Четыре ступени размера: буква «A» на кнопке показана в самом этом размере. */
+    /** Лупа− и лупа+: шаг по ступеням размера текста, на границе кнопка гаснет. */
+    /** Лупа− и лупа+: размер плашек совпадает с чипами языка. */
+    private fun textSizeRow(): LinearLayout {
+        val row = hrow()
+        val pct = (L10n.scale * 100f).roundToInt()
+        row.addView(tv("${L10n.s("text_size")} · $pct%", 8.5f, Cyber.DIM, ls = 0.12f),
+            LinearLayout.LayoutParams(0, WRAP, 1f))
+        val i = L10n.scales.indices.minByOrNull { abs(L10n.scales[it] - L10n.scale) } ?: 0
+        row.addView(ZoomButton(this, minus = true, active = i > 0, accent = Cyber.CYAN) {
+            if (i > 0) setTextScale(L10n.scales[i - 1])
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(5f).toInt() })
+        row.addView(ZoomButton(this, minus = false, active = i < L10n.scales.lastIndex, accent = Cyber.MINT) {
+            if (i < L10n.scales.lastIndex) setTextScale(L10n.scales[i + 1])
+        }, LinearLayout.LayoutParams(WRAP, WRAP))
         return row
     }
 
@@ -303,6 +334,7 @@ class MainActivity : Activity() {
         col.put(sub, top = 3f)
 
         col.put(langRow(), top = 10f)
+        col.put(textSizeRow(), top = 7f)
         col.put(NeonButton(this).configure(L10n.s("text"), Cyber.VIOLET, fontSp = 10.5f) { openReader(false) }, top = 10f)
 
         val progress = PanelLayout(this, L10n.s("progress"), Cyber.AMBER, "${done.size}/32")
@@ -360,6 +392,7 @@ class MainActivity : Activity() {
         pali.maxLines = 1; pali.ellipsize = TextUtils.TruncateAt.END
         names.addView(pali)
         val gn = tv(Content.group(this, g.num), 9f, Cyber.DIM); gn.typeface = L10n.body()
+        gn.maxLines = 2
         names.addView(gn)
         header.addView(names, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(8f).toInt() })
         header.addView(tv("×${g.parts.size}", 10f, Cyber.DIM))
@@ -383,7 +416,6 @@ class MainActivity : Activity() {
         return block
     }
 
-    /** Седьмой блок: огонь и ветер. Пять колонок, первые две заняты — размер как у плашек выше. */
     private fun aspectsBlock(): View {
         val head = Content.aspectsHead()
         val block = LinearLayout(this); block.orientation = LinearLayout.VERTICAL
@@ -391,7 +423,7 @@ class MainActivity : Activity() {
         header.addView(badge("42", Cyber.VIOLET, 9f))
         val names = LinearLayout(this); names.orientation = LinearLayout.VERTICAL
         val t = tv(head.first, 11f, Cyber.VIOLET, bold = true, ls = 0.12f)
-        t.typeface = L10n.body(); t.maxLines = 1; t.ellipsize = TextUtils.TruncateAt.END
+        t.typeface = L10n.body(); t.maxLines = 2; t.ellipsize = TextUtils.TruncateAt.END
         names.addView(t)
         val s = tv(head.second, 9f, Cyber.DIM); s.typeface = L10n.body(); s.maxLines = 2
         names.addView(s)
@@ -414,6 +446,11 @@ class MainActivity : Activity() {
             })
         }
         block.put(row, top = 7f)
+
+        val why = tv(Content.aspectsNote(), 9f, Cyber.DIM)
+        why.typeface = L10n.body(); why.setLineSpacing(dp(3f), 1f)
+        block.put(why, top = 8f)
+
         block.alpha = 0f; block.translationY = dp(24f)
         block.post {
             block.animate().alpha(1f).translationY(0f).setStartDelay(380L)
@@ -437,9 +474,11 @@ class MainActivity : Activity() {
 
         val top = hrow()
         top.addView(NeonButton(this).configure(L10n.s("back"), Cyber.CYAN, compact = true, fontSp = 10.5f) { closeDetail() })
-        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 1f))
-        top.addView(tv("%02d/32".format(part.index), 10f, Cyber.DIM, ls = 0.15f))
-        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 0.2f))
+        top.addView(tv("%02d/32".format(part.index), 10f, Cyber.DIM, ls = 0.15f).apply {
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 0.2f))
         top.addView(langChip())
         col.put(top)
 
@@ -473,7 +512,7 @@ class MainActivity : Activity() {
             else -> alpha(Cyber.RED, 0.9f)
         }
         card.addView(tv(srcLabel, 8.5f, srcColor, ls = 0.1f).apply {
-            typeface = L10n.body()
+            typeface = L10n.body(); maxLines = 1
             setBackgroundColor(alpha(Color.BLACK, 0.5f))
             setPadding(dp(6f).toInt(), dp(3f).toInt(), dp(6f).toInt(), dp(3f).toInt())
         }, frame(WRAP, WRAP, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(12f).toInt(), 0, 0, dp(12f).toInt()) })
@@ -503,7 +542,7 @@ class MainActivity : Activity() {
 
         col.put(nameRow(part.code, part.pali, info.name, accent), top = 14f)
         val gl = tv("${group.pali} · ${Content.group(this, group.num)} · $pos/${group.parts.size}", 9.5f, Cyber.DIM)
-        gl.typeface = L10n.body()
+        gl.typeface = L10n.body(); gl.maxLines = 2
         col.put(gl, top = 4f)
 
         col.put(elementsPanel(part.dhatu), top = 14f)
@@ -540,7 +579,7 @@ class MainActivity : Activity() {
         return scrollScreen(col, accent)
     }
 
-    /* ── карточка стихии: без фото, только текст ── */
+    /* ── карточка стихии ── */
 
     private fun buildAspect(a: Kaya32Data.ElementAspect): View {
         val accent = a.dhatu.color
@@ -552,9 +591,11 @@ class MainActivity : Activity() {
 
         val top = hrow()
         top.addView(NeonButton(this).configure(L10n.s("back"), Cyber.CYAN, compact = true, fontSp = 10.5f) { closeDetail() })
-        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 1f))
-        top.addView(tv("§${a.sec}", 10f, Cyber.DIM, ls = 0.15f))
-        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 0.2f))
+        top.addView(tv("§${a.sec}", 10f, Cyber.DIM, ls = 0.15f).apply {
+            maxLines = 1; gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(Space(this), LinearLayout.LayoutParams(0, WRAP, 0.2f))
         top.addView(langChip())
         col.put(top)
 
@@ -568,9 +609,9 @@ class MainActivity : Activity() {
         banner.addView(GlyphView(this, a.dhatu), LinearLayout.LayoutParams(dp(40f).toInt(), dp(40f).toInt()))
         val bt = LinearLayout(this); bt.orientation = LinearLayout.VERTICAL
         val bn = tv(info.name.uppercase(), 15f, accent, bold = true, ls = 0.12f)
-        bn.typeface = L10n.body()
+        bn.typeface = L10n.body(); bn.maxLines = 2
         bt.addView(bn)
-        val bs = tv(info.sub, 9.5f, Cyber.BODY); bs.typeface = L10n.body(); bs.maxLines = 2
+        val bs = tv(info.sub, 9.5f, Cyber.BODY); bs.typeface = L10n.body(); bs.maxLines = 3
         bs.setLineSpacing(dp(3f), 1f)
         bt.addView(bs, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(4f).toInt() })
         banner.addView(bt, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = dp(12f).toInt() })
@@ -580,10 +621,12 @@ class MainActivity : Activity() {
         col.put(elementsPanel(a.dhatu), top = 14f)
 
         val chars = PanelLayout(this, info.charTitle, accent, null)
+        val labelW = dp(104f * L10n.scale).toInt()
         info.traits.forEachIndexed { i, tr ->
             val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL
             val l = tv(tr.label, 9.5f, Cyber.DIM); l.typeface = L10n.body()
-            r.addView(l, LinearLayout.LayoutParams(dp(104f).toInt(), WRAP))
+            l.setLineSpacing(dp(2f), 1f)
+            r.addView(l, LinearLayout.LayoutParams(labelW, WRAP).apply { rightMargin = dp(6f).toInt() })
             val v = tv(tr.value, 11.5f, Cyber.BODY); v.typeface = L10n.body()
             v.setLineSpacing(dp(3f), 1f)
             r.addView(v, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -656,6 +699,7 @@ class MainActivity : Activity() {
         })
         val names = LinearLayout(this); names.orientation = LinearLayout.VERTICAL
         val pn = tv(pali, 23f, Cyber.WARM_WHITE, bold = true); pn.typeface = L10n.body()
+        pn.maxLines = 2; pn.ellipsize = TextUtils.TruncateAt.END
         names.addView(pn)
         val rn = tv(name.uppercase(), 11f, alpha(accent, 0.85f), ls = 0.1f)
         rn.typeface = L10n.body(); rn.maxLines = 2
@@ -720,14 +764,15 @@ class MainActivity : Activity() {
         c.setPadding(0, dp(8f).toInt(), 0, dp(8f).toInt())
         c.addView(GlyphView(this, d, lit).apply { if (!lit) alpha = 0.38f },
             LinearLayout.LayoutParams(dp(24f).toInt(), dp(24f).toInt()))
-        c.addView(tv(d.pali.uppercase(), 9.5f, if (lit) d.color else alpha(Cyber.DIM, 0.42f), bold = lit),
-            LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(5f).toInt() })
+        val pn = tv(d.pali.uppercase(), 9.5f, if (lit) d.color else alpha(Cyber.DIM, 0.42f), bold = lit)
+        pn.maxLines = 1; pn.ellipsize = TextUtils.TruncateAt.END
+        c.addView(pn, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(5f).toInt() })
         val n = tv(Content.elName(d), 8.5f, if (lit) Cyber.BODY else alpha(Cyber.DIM, 0.30f))
-        n.typeface = L10n.body()
+        n.typeface = L10n.body(); n.maxLines = 1; n.ellipsize = TextUtils.TruncateAt.END
         c.addView(n)
         val s = tv(if (lit) L10n.s("predom") else L10n.s("present"), 7f,
             if (lit) alpha(d.color, 0.85f) else alpha(Cyber.DIM, 0.26f))
-        s.typeface = L10n.body(); s.maxLines = 1
+        s.typeface = L10n.body(); s.maxLines = 1; s.ellipsize = TextUtils.TruncateAt.END
         c.addView(s, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2f).toInt() })
         return c
     }
@@ -739,12 +784,14 @@ class MainActivity : Activity() {
         c.plateCut = dp(6f); c.plateGlow = if (on) 0.15f else 0f
         c.setPadding(0, dp(8f).toInt(), 0, dp(8f).toInt())
         c.addView(tv(o.letter, 15f, if (on) o.color else alpha(Cyber.DIM, 0.5f), bold = true))
-        c.addView(tv(o.pali.uppercase(), 9f, if (on) o.color else Cyber.DIM),
-            LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(3f).toInt() })
-        val n = tv(Content.orName(o), 8.5f, if (on) Cyber.BODY else alpha(Cyber.DIM, 0.6f)); n.typeface = L10n.body()
+        val pn = tv(o.pali.uppercase(), 9f, if (on) o.color else Cyber.DIM)
+        pn.maxLines = 1; pn.ellipsize = TextUtils.TruncateAt.END
+        c.addView(pn, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(3f).toInt() })
+        val n = tv(Content.orName(o), 8.5f, if (on) Cyber.BODY else alpha(Cyber.DIM, 0.6f))
+        n.typeface = L10n.body(); n.maxLines = 1; n.ellipsize = TextUtils.TruncateAt.END
         c.addView(n)
         val h = tv(if (on) Content.orHint(o) else "—", 7.5f, if (on) alpha(o.color, 0.75f) else alpha(Cyber.DIM, 0.5f))
-        h.typeface = L10n.body(); h.maxLines = 1
+        h.typeface = L10n.body(); h.maxLines = 1; h.ellipsize = TextUtils.TruncateAt.END
         c.addView(h)
         return c
     }

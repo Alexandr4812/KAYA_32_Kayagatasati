@@ -72,16 +72,18 @@ val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 fun Context.dp(v: Float): Float =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
 
+/** Геометрия плашек и глифов — не масштабируется, чтобы сетка не ломалась. */
 fun Context.sp(v: Float): Float =
     TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
 
+/** Весь текст в TextView проходит через пользовательский масштаб. */
 fun Context.tv(
     text: String, sizeSp: Float, color: Int,
     bold: Boolean = false, ls: Float = 0f, italic: Boolean = false
 ): TextView = TextView(this).apply {
     this.text = text
     setTextColor(color)
-    setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+    setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * L10n.scale)
     typeface = Typeface.create(
         Typeface.MONOSPACE,
         when { bold && italic -> Typeface.BOLD_ITALIC; bold -> Typeface.BOLD; italic -> Typeface.ITALIC; else -> Typeface.NORMAL }
@@ -173,6 +175,11 @@ class PlateTextView(ctx: Context) : TextView(ctx) {
     private val platePath = Path()
     private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     init { includeFontPadding = false }
+
+    override fun setTextSize(unit: Int, size: Float) {
+        super.setTextSize(unit, if (unit == TypedValue.COMPLEX_UNIT_SP) size * L10n.scale else size)
+    }
+
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         platePath.set(chamfer(w.toFloat(), h.toFloat(), plateCut))
     }
@@ -197,7 +204,7 @@ class PanelLayout(ctx: Context, title: String, accent: Int, trailing: String?) :
         val marker = View(ctx); marker.setBackgroundColor(accent)
         header.addView(marker, LayoutParams(ctx.dp(6f).toInt(), ctx.dp(6f).toInt()))
         val t = ctx.tv(title, 10f, accent, bold = true, ls = 0.14f)
-        t.maxLines = 1; t.ellipsize = TextUtils.TruncateAt.END
+        t.maxLines = 2; t.ellipsize = TextUtils.TruncateAt.END
         header.addView(t, LayoutParams(0, WRAP, 1f).apply { leftMargin = ctx.dp(7f).toInt() })
         if (trailing != null) {
             val tr = ctx.tv(trailing, 9f, Cyber.DIM, ls = 0.1f)
@@ -218,7 +225,7 @@ class NeonButton(ctx: Context) : Pressable(ctx) {
     private var filled = false
     private var hPad = ctx.dp(14f)
     private var vPad = ctx.dp(11f)
-    private var paint = mono(ctx.sp(12f), color, true, Paint.Align.CENTER)
+    private var paint = mono(ctx.sp(12f) * L10n.scale, color, true, Paint.Align.CENTER)
     private val path = Path()
     private val platePaintShared = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -229,7 +236,7 @@ class NeonButton(ctx: Context) : Pressable(ctx) {
         this.label = label; this.color = color; this.filled = filled
         hPad = context.dp(if (compact) 10f else 14f)
         vPad = context.dp(if (compact) 5f else 11f)
-        paint = mono(context.sp(fontSp), color, true, Paint.Align.CENTER).apply { letterSpacing = 0.08f }
+        paint = mono(context.sp(fontSp) * L10n.scale, color, true, Paint.Align.CENTER).apply { letterSpacing = 0.08f }
         contentDescription = label
         setOnClickListener { onClick() }
         requestLayout(); invalidate()
@@ -417,24 +424,12 @@ class GlitchTitleView(ctx: Context, private val text: String, sizeSp: Float) : V
     }
 }
 
-/* ── Фон: неоновая дымка города + бесконечный дождь ── */
-
-private data class Drop(val x: Float, val y0: Float, val n: Int, val len: Float, val a: Float, val c: Int)
+/* ── Фон: неоновая дымка города ── */
 
 class CyberBackgroundView(ctx: Context) : View(ctx) {
-    private val drops = run {
-        val r = Random(32)
-        List(48) {
-            val hue = r.nextFloat()
-            Drop(r.nextFloat(), r.nextFloat() * 1.3f, if (r.nextFloat() < 0.6f) 1 else 2,
-                0.05f + r.nextFloat() * 0.07f, 0.05f + r.nextFloat() * 0.10f,
-                when { hue < 0.7f -> Cyber.CYAN; hue < 0.9f -> Cyber.AMBER; else -> Cyber.MAGENTA })
-        }
-    }
     private val bgPaint = Paint()
     private val hazePaint = Paint()
     private val cityPaint = Paint()
-    private val rainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = ctx.dp(0.8f); strokeCap = Paint.Cap.ROUND }
     private val blobM = Paint()
     private val blobC = Paint()
     private val matrix = Matrix()
@@ -467,14 +462,6 @@ class CyberBackgroundView(ctx: Context) : View(ctx) {
         matrix.setTranslate(cx1, cy1); blobM.shader.setLocalMatrix(matrix); c.drawCircle(cx1, cy1, r1, blobM)
         val cx2 = w * (0.12f + 0.06f * cos(ang + 2.1f)); val cy2 = h * (0.72f + 0.05f * sin(ang + 1.3f))
         matrix.setTranslate(cx2, cy2); blobC.shader.setLocalMatrix(matrix); c.drawCircle(cx2, cy2, r2, blobC)
-        val tt = t / 2600f
-        // for (d in drops) {
-        //     val y = ((d.y0 + tt * 1.3f * d.n) % 1.3f - 0.15f) * h
-        //     val x = d.x * w + y * 0.045f
-        //     val len = d.len * h
-        //     rainPaint.color = alpha(d.c, d.a)
-        //     c.drawLine(x, y, x + len * 0.08f, y + len, rainPaint)
-        // }
         postInvalidateOnAnimation()
     }
 }
@@ -530,7 +517,7 @@ class ScrollbarView(ctx: Context, private val sv: ScrollView) : View(ctx) {
     }
 }
 
-/* ── Карточка фото 16:10 со срезанными углами ── */
+/* ── Карточка фото со срезанными углами (старая, оставлена для совместимости) ── */
 
 class ScanCard(ctx: Context, private val accent: Int) : FrameLayout(ctx) {
     private val path = Path()
@@ -597,7 +584,7 @@ class SweepOverlay(ctx: Context, private val accent: Int) : View(ctx) {
     }
 }
 
-/* ── Генеративная заглушка: контуры «органа», радар, призрачный код ── */
+/* ── Старая генеративная заглушка (оставлена для совместимости) ── */
 
 class PlaceholderScanView(ctx: Context, part: BodyPart, private val accent: Int) : View(ctx) {
     private val seed = run {
