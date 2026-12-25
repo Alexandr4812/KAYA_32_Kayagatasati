@@ -23,12 +23,17 @@ Gradle ගොනු IDE පරිසරයට ගැළපෙන ලෙස ස�
 Jetpack Compose භාවිත නොවේ: සම්පූර්ණ UI අභිරුචි View + Canvas මතය.
 
 ## බලපත්‍ර
+
 පරිවර්තන පාඨ: CC BY-NC-SA 4.0 (OpenTipitaka).
+
 යෙදුමේ කේතය: MIT.
 
 ## කතෘවරු
+
 භික්ෂු අසංඛත රුසියාවේ
+
 භික්ෂු සමිත්ත
-චිත්තවිවේක ආරණ්‍යය: samatha-vipassana.com
+
+(චිත්තවිවේක ආරණ්‍යය)[https://samatha-vipassana.com]
 
 සම්බන්ධ වීමට: asankhatabhikkhu@gmail.com

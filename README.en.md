@@ -23,12 +23,19 @@ There are no external dependencies — only the Android SDK and the Kotlin stdli
 Jetpack Compose is not used: the entire UI is custom Views + Canvas.
 
 ## Licences
+
 Translation texts: CC BY-NC-SA 4.0 (OpenTipitaka).
+
 Application code: MIT.
 
 ## Authors
+
 Bhikkhu Asankhata Rusiave
+
 Bhikkhu Samittha
-Chittaviveka Monastery: samatha-vipassana.com
+
+Suleimanov Maksim
+
+[Монастырь Читтавивека](https://samatha-vipassana.com/en)
 
 Contact: asankhatabhikkhu@gmail.com

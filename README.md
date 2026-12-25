@@ -23,14 +23,19 @@ Gradle-файлы настроены под среду IDE (локальный �
 Jetpack Compose не используется: весь UI на кастомных View + Canvas.
 
 ## Лицензии
+
 Тексты переводов: CC BY-NC-SA 4.0 (OpenTipitaka).
+
 Код приложения: MIT.
 
 ## Авторы
+
 Бхиккху Асанкхата Русиаве
+
 Максим Сулейманов
+
 Бхиккху Самиттха
-Монастырь Читтавивека: 
-[samatha-vipassana.com]
+
+[Монастырь Читтавивека](https://samatha-vipassana.com)
 
 Связь: asankhatabhikkhu@gmail.com
