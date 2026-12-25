@@ -860,6 +860,9 @@ class MainActivity : Activity() {
         BitmapFactory.decodeResource(resources, resId, b)
         var s = 1
         while (b.outWidth / (s * 2) >= 1200 && b.outHeight / (s * 2) >= 1200) s *= 2
-        return BitmapFactory.decodeResource(resources, resId, BitmapFactory.Options().apply { inSampleSize = s })
+        // inScaled = false: иначе картинка из drawable/ растягивается под плотность экрана (×3 и больше),
+        // и битмап превышает предел, который Canvas может нарисовать
+        return BitmapFactory.decodeResource(resources, resId,
+            BitmapFactory.Options().apply { inSampleSize = s; inScaled = false })
     }
 }
