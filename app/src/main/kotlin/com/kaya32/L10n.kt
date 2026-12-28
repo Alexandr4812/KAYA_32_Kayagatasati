@@ -1,6 +1,7 @@
 package com.kaya32
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Typeface
 
 object L10n {
@@ -13,10 +14,22 @@ object L10n {
 
     fun init(ctx: Context) {
         val p = ctx.getSharedPreferences("kaya32", Context.MODE_PRIVATE)
-        lang = p.getString("lang", "ru") ?: "ru"
-        if (lang !in langs) lang = "ru"
+        val savedLang = p.getString("lang", null)
+        if (savedLang in langs) {
+            lang = savedLang!!
+        } else {
+            // Язык ещё не выбран. Кто уже пользовался приложением до автоопределения,
+            // видел русский по умолчанию — ему его и оставляем.
+            set(ctx, if (p.getBoolean("intro_seen", false)) "ru" else systemLang())
+        }
         val saved = p.getFloat("text_scale", 1f)
         scale = scales.minByOrNull { kotlin.math.abs(it - saved) } ?: 1f
+    }
+
+    /** Основной язык системы, если он у нас есть; иначе английский. */
+    private fun systemLang(): String {
+        val l = Resources.getSystem().configuration.locales[0]?.language
+        return if (l in langs) l!! else "en"
     }
 
     fun set(ctx: Context, l: String) {
